@@ -312,6 +312,53 @@ div.gw-filter, div.gw-more, div.cont-services, div.cont-chars {
     display: none
 }
 
+dialog.app-dialog {
+    padding: 0;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+    width: 420px;
+    height: fit-content;
+    max-width: 90vw;
+    max-height: 90vh;
+    background: #fff;
+    color: #333;
+}
+
+dialog.app-dialog::backdrop {
+    background: rgba(0, 0, 0, .35);
+}
+
+.app-dialog-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5em 0.8em;
+    background: #f2f2f2;
+    border-bottom: 1px solid #ddd;
+    font-weight: bold;
+}
+
+.app-dialog-close {
+    border: none;
+    background: transparent;
+    font-size: 1.2em;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.2em;
+    color: #666;
+}
+
+.app-dialog-close:hover {
+    color: #c00;
+}
+
+#popupMsg {
+    padding: 0.8em;
+    max-height: 70vh;
+    overflow: auto;
+}
+
 span.t-red {
     color: #f00;
 }

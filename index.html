@@ -55,9 +55,15 @@
             <h2 class="content-subhead">How to start</h2>
             <p>To get started, click "Scan" to find gateways in your local network.</p>
         </div>
-        <div id="popupMsg" class="hiden">popup</div>
     </div>
 
   </div>
+  <dialog id="popupDialog" class="app-dialog" aria-labelledby="popupDialog-title">
+      <div class="app-dialog-title">
+          <span id="popupDialog-title"></span>
+          <button type="button" class="app-dialog-close" aria-label="Close">&times;</button>
+      </div>
+      <div id="popupMsg"></div>
+  </dialog>
   </body>
 </html>

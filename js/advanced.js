@@ -75,7 +75,7 @@ function doneCallback() {
             })
             decoder.decode(data)
 
-            $("#popupMsg").dialog("close");
+            closeDialog();
             setTimeout(function() {
                 ipcRenderer.send("showDownload")
             }, 500)
@@ -210,9 +210,8 @@ function doneCallback() {
             </p>
             <p class="msg-branch">Note: Don't select "Testing Branch" if you don't know what is it</p>
         `);
-        $("#popupMsg").dialog({
-            title: "Select Update Branch",
-            position: { my: "left top", at: "left top", of: $('#btn-testing') }
+        openDialog("Select Update Branch", {
+            anchor: $('#btn-testing')
         });
     });
 
@@ -229,9 +228,8 @@ function doneCallback() {
         $.post(`http://${indexViewModel.curTreeNodeInfo.ip}/update`, $("form#f-update").serialize())
             .done(function(data) {
                 $("#popupMsg").html("<p>Updating firmware. Please wait a while...</p><div id=bar></div>");
-                $("#popupMsg").dialog({
-                    title: "Updating",
-                    position: { my: "left top", at: "left top", of: $('#btn-update') }
+                openDialog("Updating", {
+                    anchor: $('#btn-update')
                 });
                 $("#bar").progressbar({
                   value: false

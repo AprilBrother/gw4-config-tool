@@ -51,7 +51,7 @@
 <script>
 function doneCallback() {
     $.getJSON(`http://${indexViewModel.curTreeNodeInfo.ip}/info`, function(data) {
-        $("#popupMsg").dialog("close");
+        closeDialog();
         $("#cont-ver").text(data.firmwareVer);
         $("#cont-hardware-ver").text(data.hardwareVer);
         $("#cont-mac").text(data.mac);

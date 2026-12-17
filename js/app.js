@@ -99,9 +99,8 @@ function doneCallback() {
             newConfig[k] = $('#' + k).val();
         }
         window.localStorage.setItem(KEY_DEFAULT_CONFIG, JSON.stringify(newConfig));
-        $("#popupMsg").html("<p>Default config are saved.</p>");
-        $("#popupMsg").dialog({
-            title: "Info"
+        showDialog("Info", {
+            htmlContent: "<p>Default config are saved.</p>"
         });
     }
 
@@ -446,22 +445,21 @@ function doneCallback() {
     };
 
     $(".btn-cert").click(() => {
-        $("#popupMsg").load('html/cert_form.htm');
-        $("#popupMsg").dialog({
-            title: "Setup Certificate",
+        $("#popupMsg").load('html/cert_form.htm', () => {
+            getDeviceApi("/config/ca_cert", "text").done(data => $("#ca-cert").val(data))
+                .then(() => {
+                    return getDeviceApi("/config/client_cert", "text").done(data => {
+                        $("#client-cert").val(data);
+                    });
+                }).then(() => {
+                    return getDeviceApi("/config/client_key", "text").done(data => {
+                        $("#client-key").val(data);
+                    });
+                });
+        });
+        openDialog("Setup Certificate", {
             width: 650
         });
-
-        getDeviceApi("/config/ca_cert", "text").done(data => $("#ca-cert").val(data))
-            .then(() => {
-                return getDeviceApi("/config/client_cert", "text").done(data => {
-                    $("#client-cert").val(data);
-                });
-            }).then(() => {
-                return getDeviceApi("/config/client_key", "text").done(data => {
-                    $("#client-key").val(data);
-                });
-            });
     });
 
     $("#popupMsg").off('click', 'button.btn-save-cert');

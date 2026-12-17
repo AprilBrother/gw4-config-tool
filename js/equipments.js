@@ -63,12 +63,54 @@ var setReloadEnabled = (delay) => {
     }, delay);
 };
 
+var parseIPv4 = (ip) => {
+    var parts = (ip || "").split(".");
+    if (parts.length !== 4)
+        return null;
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+        var v = parseInt(parts[i], 10);
+        if (isNaN(v) || v < 0 || v > 255)
+            return null;
+        n = (n << 8) + v;
+    }
+    return n >>> 0;
+};
+
+// /24 network address of the given IPv4, or null if it is not a valid address
+var segmentOf = (ip) => {
+    var n = parseIPv4(ip);
+    return n === null ? null : (n & 0xFFFFFF00) >>> 0;
+};
+
+var addressOf = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
+
+var inSegment = (ip, segment) => {
+    var n = parseIPv4(ip);
+    return n !== null && ((n & 0xFFFFFF00) >>> 0) === segment;
+};
+
+// local interface address that can reach the given segment, null if none
+var localAddressInSegment = (segment) => {
+    var interfaces = os.networkInterfaces();
+    for (var name in interfaces) {
+        for (var i = 0; i < interfaces[name].length; i++) {
+            var e = interfaces[name][i];
+            if (e.family === "IPv4" && !e.internal && inSegment(e.address, segment))
+                return e.address;
+        }
+    }
+    return null;
+};
+
 /**
  * Discover gateways over mDNS (DNS-SD), browsing _<MDNS_SERVICE_TYPE>._tcp.
+ * When segment is given (from "Discover IP"), the query is sent only through
+ * the local interface on that segment and addresses outside it are ignored.
  * Calls back with the list of IPv4 addresses found; empty if nothing answers
  * before MDNS_TIMEOUT.
  */
-var discoverByMdns = (callback) => {
+var discoverByMdns = (segment, callback) => {
     var bonjour = null,
         timer = null,
         finished = false,
@@ -87,8 +129,22 @@ var discoverByMdns = (callback) => {
         callback(found);
     };
 
+    // mDNS multicast is link-local: to look into the "Discover IP" segment the
+    // query has to leave through a local interface attached to that segment.
+    var localAddress = null;
+    if (segment !== null) {
+        localAddress = localAddressInSegment(segment);
+        if (!localAddress) {
+            console.log("[mDNS] skip, no local interface in", addressOf(segment) + "/24");
+            callback(found);
+            return;
+        }
+    }
+
     try {
-        bonjour = new Bonjour();
+        // bind on all addresses so multicast replies are still received, but
+        // send/join on the interface that reaches the requested segment
+        bonjour = new Bonjour(localAddress ? {interface: localAddress, bind: "0.0.0.0"} : {});
         var browser = bonjour.find({
             type: window.MDNS_SERVICE_TYPE,
             protocol: 'tcp'
@@ -97,6 +153,7 @@ var discoverByMdns = (callback) => {
             (service.addresses || []).forEach((addr) => {
                 if (/^\d+\.\d+\.\d+\.\d+$/.test(addr) &&
                     !addr.startsWith("169.254") &&
+                    (segment === null || inSegment(addr, segment)) &&
                     found.indexOf(addr) < 0) {
                     found.push(addr);
                 }
@@ -114,7 +171,7 @@ var discoverByMdns = (callback) => {
 function loadGateways(node) {
     clearDevices();
     console.log("[discover] try mDNS first");
-    discoverByMdns(function(hosts) {
+    discoverByMdns(segmentOf($('#discover-ip').val()), function(hosts) {
         if (hosts.length) {
             hosts.forEach((host) => fetchDeviceInfo(host, "mDNS"));
             setReloadEnabled(15000);
@@ -281,7 +338,7 @@ window.showLogin = function() {
             $('#f-auth').on('click', 'button.btn-auth', function() {
                 storage.setItem(uKey, ui.val())
                 storage.setItem(pKey, pi.val())
-                $("#popupMsg").dialog("close")
+                closeDialog()
                 alert('Authencatation data is ready. Go ahead')
                 return false
             })
@@ -310,6 +367,44 @@ window.checkAuthData = function() {
     return true
 }
 
+window.openDialog = function(title, options) {
+    var settings = $.extend({
+        width: null,
+        anchor: null
+    }, options);
+
+    var dlg = document.getElementById('popupDialog');
+    if (!dlg)
+        return;
+
+    $('#popupDialog-title').text(title || '');
+    dlg.style.width = settings.width ? settings.width + 'px' : '';
+    dlg.style.margin = '';
+    dlg.style.left = '';
+    dlg.style.top = '';
+
+    if (settings.anchor && settings.anchor.length) {
+        var rect = settings.anchor[0].getBoundingClientRect();
+        dlg.style.margin = '0';
+        dlg.style.left = Math.max(8, Math.round(rect.left)) + 'px';
+        dlg.style.top = Math.max(8, Math.round(rect.top)) + 'px';
+    }
+
+    if (dlg.open)
+        dlg.close();
+    dlg.showModal();
+
+    var first = dlg.querySelector('#popupMsg input, #popupMsg textarea, #popupMsg select');
+    if (first)
+        first.focus();
+}
+
+window.closeDialog = function() {
+    var dlg = document.getElementById('popupDialog');
+    if (dlg && dlg.open)
+        dlg.close();
+}
+
 window.showDialog = function(title, options) {
     let settings = $.extend({
         htmlContent: '',
@@ -325,11 +420,7 @@ window.showDialog = function(title, options) {
         pop.load(settings.html, settings.cb)
     }
 
-    pop.dialog({
-        position: {my: 'center', at: 'center', of: $('div.content')},
-        title: title,
-        modal: true
-    })
+    openDialog(title);
 }
 
 jQuery(function( $ ) {
@@ -362,6 +453,8 @@ jQuery(function( $ ) {
         $('div.gw-filter').hide();
         $('div.gw-more').toggle(400);
     });
+
+    $('#popupDialog .app-dialog-close').click(() => closeDialog());
 
     $('#gw-mac').on('input', function() {
         var mac = $(this).val();
