@@ -367,6 +367,37 @@ window.checkAuthData = function() {
     return true
 }
 
+var dialogAnchor = null;
+
+// Keep the dialog fully inside the window. Centered by default, anchored to the
+// given element when set; re-run whenever the dialog or the window is resized.
+var positionDialog = () => {
+    var dlg = document.getElementById('popupDialog');
+    if (!dlg || !dlg.open)
+        return;
+
+    var margin = 8;
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var w = dlg.offsetWidth;
+    var h = dlg.offsetHeight;
+    var left, top;
+
+    if (dialogAnchor && dialogAnchor.length) {
+        var rect = dialogAnchor[0].getBoundingClientRect();
+        left = rect.left;
+        top = rect.top;
+    } else {
+        left = (vw - w) / 2;
+        top = (vh - h) / 2;
+    }
+
+    left = Math.max(margin, Math.min(left, vw - w - margin));
+    top = Math.max(margin, Math.min(top, vh - h - margin));
+    dlg.style.left = Math.round(left) + "px";
+    dlg.style.top = Math.round(top) + "px";
+};
+
 window.openDialog = function(title, options) {
     var settings = $.extend({
         width: null,
@@ -379,20 +410,12 @@ window.openDialog = function(title, options) {
 
     $('#popupDialog-title').text(title || '');
     dlg.style.width = settings.width ? settings.width + 'px' : '';
-    dlg.style.margin = '';
-    dlg.style.left = '';
-    dlg.style.top = '';
-
-    if (settings.anchor && settings.anchor.length) {
-        var rect = settings.anchor[0].getBoundingClientRect();
-        dlg.style.margin = '0';
-        dlg.style.left = Math.max(8, Math.round(rect.left)) + 'px';
-        dlg.style.top = Math.max(8, Math.round(rect.top)) + 'px';
-    }
+    dialogAnchor = settings.anchor || null;
 
     if (dlg.open)
         dlg.close();
     dlg.showModal();
+    positionDialog();
 
     var first = dlg.querySelector('#popupMsg input, #popupMsg textarea, #popupMsg select');
     if (first)
@@ -455,6 +478,12 @@ jQuery(function( $ ) {
     });
 
     $('#popupDialog .app-dialog-close').click(() => closeDialog());
+    $(window).on('resize', positionDialog);
+    if (window.ResizeObserver && document.getElementById('popupDialog')) {
+        // keep a reference, otherwise the observer may be garbage collected
+        window.dialogResizeObserver = new ResizeObserver(positionDialog);
+        window.dialogResizeObserver.observe(document.getElementById('popupDialog'));
+    }
 
     $('#gw-mac').on('input', function() {
         var mac = $(this).val();

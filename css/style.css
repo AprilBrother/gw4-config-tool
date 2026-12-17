@@ -313,6 +313,9 @@ div.gw-filter, div.gw-more, div.cont-services, div.cont-chars {
 }
 
 dialog.app-dialog {
+    position: fixed;
+    inset: auto;
+    margin: 0;
     padding: 0;
     border: 1px solid #ccc;
     border-radius: 4px;
